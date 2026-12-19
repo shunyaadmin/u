@@ -26,6 +26,8 @@ QS="${QS:-}"
 # short public GitHub address UAT can type). Read afresh every run, so a renewed
 # link needs no new go.sh.
 BOOT="${BOOT:-https://github.com/shunyaadmin/u/raw/main/link}"
+# Production (FHLCINADAYUAPP) serves adayu.com; every other server UAT's names.
+case "$(hostname)" in FHLCINADAYUAPP) DEFAULT_DOMAIN=adayu.com;; *) DEFAULT_DOMAIN=uat.adayu.com;; esac
 DIR="${DIR:-/var/lib/fortis-transfer}"; BIN=$DIR/bin; PASSFILE=$BIN/.ftp-pass
 LOG="${LOG:-/var/log/fortis-go.log}"; UNIT="${UNIT:-fortis-go}"; RESULT=$DIR/RESULT.txt
 
@@ -46,7 +48,7 @@ show_result() {
   sudo cat "$RESULT"
   echo "=================== COPY TO HERE ====================="
   sudo grep -q '^STATUS: OK' "$RESULT" && printf '\n\033[1;32mEverything is up.\033[0m\n' \
-    || printf '\n\033[1;31mNot finished.\033[0m Copy the block above and send it to Claude, then run  bash go.sh  again after the fix.\n'
+    || printf '\n\033[1;31mNot finished.\033[0m Copy the block above and send it to your support contact, then run  bash go.sh  again after the fix.\n'
 }
 
 # Networks that inspect HTTPS (as Fortis does) re-sign every site with their own
@@ -72,7 +74,7 @@ trust_network_cert() {
     printf '%b' "$top" | sudo tee /usr/local/share/ca-certificates/network-inspection.crt >/dev/null
     sudo update-ca-certificates >/dev/null 2>&1
   fi
-  sudo curl -sS -m 30 -o /dev/null "https://$host/" 2>/dev/null; [ $? = 60 ] && { echo "Still not trusted -- send this screen to Claude."; exit 1; }
+  sudo curl -sS -m 30 -o /dev/null "https://$host/" 2>/dev/null; [ $? = 60 ] && { echo "Still not trusted -- send this screen to your support contact."; exit 1; }
   echo "Trusted. Continuing."
 }
 
@@ -129,7 +131,7 @@ else
   # The same for MODE=rollback's SNAPSHOT (checked by run.sh before use).
   [ "${MODE:-}" = rollback ] || SNAPSHOT=""
   printf 'DOMAIN=%q\nBASE=%q\nQS=%q\nDIR=%q\nMODE=%q\nSTUB=%q\nCODE=%q\nEMAIL=%q\nINSTITUTE=%q\nUNTIL=%q\nMIN_MEMBERS=%q\nSNAPSHOT=%q\n' \
-    "${NEW_DOMAIN:-uat.adayu.com}" "$BASE" "$QS" "$DIR" "${MODE:-}" "${STUB:-}" "${CODE:-/opt/fortis}" \
+    "${NEW_DOMAIN:-$DEFAULT_DOMAIN}" "$BASE" "$QS" "$DIR" "${MODE:-}" "${STUB:-}" "${CODE:-/opt/fortis}" \
     "${EMAIL:-}" "${INSTITUTE:-}" "${UNTIL:-}" "${MIN_MEMBERS:-}" "${SNAPSHOT:-}" | sudo tee "$BIN/settings" >/dev/null
   sudo truncate -s0 "$LOG" 2>/dev/null || true
   sudo systemd-run --unit="$UNIT" --collect --quiet -p StandardOutput=append:"$LOG" -p StandardError=append:"$LOG" \
